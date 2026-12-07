@@ -36,12 +36,12 @@ class PipAlarmScheduler @Inject constructor(
 
     suspend fun reschedule(): Unit = mutex.withLock {
         if (!appPreferencesRepository.isGlobalPipsEnabled.first()) {
-            cancelAlarmInternal()
+            clearAlarm()
             return@withLock
         }
         if (!ExactAlarmPermission.canScheduleExactAlarms(context)) {
             Log.w(TAG, "Pips enabled but exact alarm permission is missing; nothing scheduled")
-            cancelAlarmInternal()
+            clearAlarm()
             return@withLock
         }
 
@@ -49,7 +49,7 @@ class PipAlarmScheduler @Inject constructor(
         val next = NextPipCalculator.nextOccurrence(LocalDateTime.now(), schedules)
         if (next == null) {
             Log.i(TAG, "No active schedule; alarm cancelled")
-            cancelAlarmInternal()
+            clearAlarm()
             return@withLock
         }
 
@@ -61,16 +61,19 @@ class PipAlarmScheduler @Inject constructor(
                 AlarmManager.AlarmClockInfo(triggerAtMs, showAppPendingIntent()),
                 firePendingIntent(triggerAtMs)
             )
+            appPreferencesRepository.setNextPipAt(triggerAtMs)
             Log.i(TAG, "Next pip scheduled for $next")
         } catch (e: SecurityException) {
             Log.e(TAG, "Unable to schedule exact alarm", e)
+            clearAlarm()
         }
     }
 
-    suspend fun cancelAlarm(): Unit = mutex.withLock { cancelAlarmInternal() }
+    suspend fun cancelAlarm(): Unit = mutex.withLock { clearAlarm() }
 
-    private fun cancelAlarmInternal() {
+    private suspend fun clearAlarm() {
         alarmManager.cancel(firePendingIntent(triggerAtMs = 0L))
+        appPreferencesRepository.setNextPipAt(null)
     }
 
     private fun firePendingIntent(triggerAtMs: Long): PendingIntent {

@@ -120,4 +120,15 @@
     <string name="master_switch_active">System is Active</string>
     <string name="master_switch_inactive">System is Asleep</string>
 
+    <!-- Dashboard status and warnings -->
+    <string name="status_next_pip">Next pip: %1$s</string>
+    <string name="status_no_next_pip">No upcoming pip. Check your schedules.</string>
+    <string name="status_last_pip">Last pip: %1$s</string>
+    <string name="warning_exact_alarm_title">Alarm permission missing</string>
+    <string name="warning_exact_alarm_text">Pips cannot be scheduled until the alarms permission is granted.</string>
+    <string name="warning_exact_alarm_action">Grant permission</string>
+    <string name="warning_battery_title">Battery optimization is on</string>
+    <string name="warning_battery_text">Some phones stop background apps to save battery, which can silence your pips. Allow unrestricted battery usage for The Pips.</string>
+    <string name="warning_battery_action">Open settings</string>
+
 </resources>

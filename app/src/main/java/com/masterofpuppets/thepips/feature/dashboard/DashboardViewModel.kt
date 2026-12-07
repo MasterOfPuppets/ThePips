@@ -39,6 +39,12 @@ class DashboardViewModel @Inject constructor(
             initialValue = false
         )
 
+    val nextPipAtMs: StateFlow<Long?> = appPreferencesRepository.nextPipAtMs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val lastPipAtMs: StateFlow<Long?> = appPreferencesRepository.lastPipAtMs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
     init {
         observeSchedules()
         observePips()
