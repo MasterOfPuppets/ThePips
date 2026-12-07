@@ -1,4 +1,5 @@
 # Built application files
+app/release/
 *.apk
 *.aar
 *.ap_
@@ -40,9 +41,8 @@ captures/
 .kotlin/
 
 # Keystore files
-# Descomenta se não quiseres enviar as tuas chaves de assinatura para o GitHub
-# *.jks
-# *.keystore
+*.jks
+*.keystore
 
 # Mac OS X
 .DS_Store
