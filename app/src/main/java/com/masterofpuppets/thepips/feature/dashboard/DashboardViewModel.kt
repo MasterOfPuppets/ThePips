@@ -77,11 +77,7 @@ class DashboardViewModel @Inject constructor(
     fun toggleMasterSwitch(isOn: Boolean) {
         viewModelScope.launch {
             appPreferencesRepository.setGlobalPipsEnabled(isOn)
-            if (isOn) {
-                pipAlarmScheduler.scheduleNextPip()
-            } else {
-                pipAlarmScheduler.cancelAlarm()
-            }
+            pipAlarmScheduler.reschedule()
         }
     }
 

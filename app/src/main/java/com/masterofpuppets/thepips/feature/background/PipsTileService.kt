@@ -67,7 +67,7 @@ class PipsTileService : TileService() {
                 }
 
                 appPreferencesRepository.setGlobalPipsEnabled(true)
-                pipAlarmScheduler.scheduleNextPip()
+                pipAlarmScheduler.reschedule()
             }
             updateTileState()
         }
