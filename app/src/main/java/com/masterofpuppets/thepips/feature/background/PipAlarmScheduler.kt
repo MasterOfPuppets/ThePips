@@ -5,7 +5,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import com.masterofpuppets.thepips.MainActivity
 import com.masterofpuppets.thepips.core.util.ExactAlarmPermission
 import com.masterofpuppets.thepips.domain.repository.AppPreferencesRepository
 import com.masterofpuppets.thepips.domain.repository.PipRepository
@@ -55,10 +54,13 @@ class PipAlarmScheduler @Inject constructor(
 
         val triggerAtMs = next.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         try {
-            // setAlarmClock is exempt from Doze and App Standby restrictions, so the pip
-            // fires on time even with the screen off for hours.
-            alarmManager.setAlarmClock(
-                AlarmManager.AlarmClockInfo(triggerAtMs, showAppPendingIntent()),
+            // Not setAlarmClock: Doze refuses to enter deep idle while an alarm clock is less
+            // than 1h away, so hourly (or denser) pips would keep the phone out of Doze forever.
+            // Exact allow-while-idle alarms fire on time during Doze; with the exact alarm
+            // permission their quota is 72/hour, above the 60/hour worst case of one pip a minute.
+            alarmManager.setExactAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtMs,
                 firePendingIntent(triggerAtMs)
             )
             appPreferencesRepository.setNextPipAt(triggerAtMs)
@@ -90,20 +92,8 @@ class PipAlarmScheduler @Inject constructor(
         )
     }
 
-    private fun showAppPendingIntent(): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        return PendingIntent.getActivity(
-            context,
-            REQUEST_CODE_SHOW,
-            intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-    }
-
     private companion object {
         const val TAG = "PipAlarmScheduler"
         const val REQUEST_CODE_FIRE = 0
-        const val REQUEST_CODE_SHOW = 1
     }
 }
