@@ -2,9 +2,9 @@ package com.masterofpuppets.thepips.core.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.masterofpuppets.thepips.R
 
@@ -22,7 +22,7 @@ sealed class Screen(
     data object Library : Screen(
         route = "library",
         titleResId = R.string.title_library,
-        icon = Icons.Default.List
+        icon = Icons.AutoMirrored.Filled.List
     )
 
     data object Info : Screen(

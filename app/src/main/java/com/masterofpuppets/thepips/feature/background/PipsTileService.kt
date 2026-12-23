@@ -2,9 +2,10 @@ package com.masterofpuppets.thepips.feature.background
 
 import android.app.PendingIntent
 import android.content.Intent
-import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import androidx.core.service.quicksettings.PendingIntentActivityWrapper
+import androidx.core.service.quicksettings.TileServiceCompat
 import com.masterofpuppets.thepips.R
 import com.masterofpuppets.thepips.core.util.ExactAlarmPermission
 import com.masterofpuppets.thepips.domain.repository.AppPreferencesRepository
@@ -47,20 +48,16 @@ class PipsTileService : TileService() {
                     val intent = ExactAlarmPermission.createPermissionIntent(this@PipsTileService)
                     if (intent != null) {
                         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
-
-                        // Handle API 34+ deprecation of startActivityAndCollapse(Intent)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            val pendingIntent = PendingIntent.getActivity(
+                        TileServiceCompat.startActivityAndCollapse(
+                            this@PipsTileService,
+                            PendingIntentActivityWrapper(
                                 this@PipsTileService,
                                 0,
                                 intent,
-                                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                                PendingIntent.FLAG_UPDATE_CURRENT,
+                                false
                             )
-                            startActivityAndCollapse(pendingIntent)
-                        } else {
-                            @Suppress("DEPRECATION")
-                            startActivityAndCollapse(intent)
-                        }
+                        )
                     }
                     return@launch
                 }
