@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,44 +17,41 @@ import com.masterofpuppets.thepips.R
 
 @Composable
 fun InfoScreen() {
-    Scaffold { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Spacer(modifier = Modifier.height(24.dp))
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 16.dp)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Spacer(modifier = Modifier.height(24.dp))
 
-            InfoSection(
-                title = stringResource(id = R.string.info_title_history),
-                body = stringResource(id = R.string.info_text_history)
-            )
+        InfoSection(
+            title = stringResource(id = R.string.info_title_history),
+            body = stringResource(id = R.string.info_text_history)
+        )
 
-            Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-            InfoSection(
-                title = stringResource(id = R.string.info_title_technical),
-                body = stringResource(id = R.string.info_text_technical)
-            )
+        InfoSection(
+            title = stringResource(id = R.string.info_title_technical),
+            body = stringResource(id = R.string.info_text_technical)
+        )
 
-            Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-            InfoSection(
-                title = stringResource(id = R.string.info_title_composition),
-                body = stringResource(id = R.string.info_text_composition)
-            )
+        InfoSection(
+            title = stringResource(id = R.string.info_title_composition),
+            body = stringResource(id = R.string.info_text_composition)
+        )
 
-            Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-            InfoSection(
-                title = stringResource(id = R.string.info_title_how_it_works),
-                body = stringResource(id = R.string.info_text_how_it_works)
-            )
+        InfoSection(
+            title = stringResource(id = R.string.info_title_how_it_works),
+            body = stringResource(id = R.string.info_text_how_it_works)
+        )
 
-            Spacer(modifier = Modifier.height(32.dp))
-        }
+        Spacer(modifier = Modifier.height(32.dp))
     }
 }
 

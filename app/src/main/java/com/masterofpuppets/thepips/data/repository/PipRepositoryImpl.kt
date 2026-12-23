@@ -12,6 +12,7 @@ import com.masterofpuppets.thepips.domain.model.PipSchedule
 import com.masterofpuppets.thepips.domain.model.Schedule
 import com.masterofpuppets.thepips.domain.repository.PipRepository
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -23,7 +24,7 @@ class PipRepositoryImpl @Inject constructor(
     override fun getAllPips(): Flow<List<Pip>> {
         return pipDao.getAllPips().map { entities ->
             entities.map { it.toPip() }
-        }
+        }.distinctUntilChanged()
     }
 
     override suspend fun getPipById(id: Long): Pip? {
@@ -45,13 +46,13 @@ class PipRepositoryImpl @Inject constructor(
     override fun getAllSchedules(): Flow<List<PipSchedule>> {
         return scheduleDao.getAllSchedulesWithPips().map { entities ->
             entities.map { it.toPipSchedule() }
-        }
+        }.distinctUntilChanged()
     }
 
     override fun getSchedulesForPip(pipId: Long): Flow<List<Schedule>> {
         return scheduleDao.getSchedulesForPip(pipId).map { entities ->
             entities.map { it.toSchedule() }
-        }
+        }.distinctUntilChanged()
     }
 
     override suspend fun getScheduleById(id: Long): Schedule? {

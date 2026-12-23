@@ -2,19 +2,19 @@ package com.masterofpuppets.thepips.di
 
 import com.masterofpuppets.thepips.data.audio.AudioTrackPipPlayer
 import com.masterofpuppets.thepips.domain.audio.PipAudioPlayer
+import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object AudioModule {
+abstract class AudioModule {
 
-    @Provides
+    @Binds
     @Singleton
-    fun providePipAudioPlayer(): PipAudioPlayer {
-        return AudioTrackPipPlayer()
-    }
+    abstract fun bindPipAudioPlayer(
+        audioTrackPipPlayer: AudioTrackPipPlayer
+    ): PipAudioPlayer
 }

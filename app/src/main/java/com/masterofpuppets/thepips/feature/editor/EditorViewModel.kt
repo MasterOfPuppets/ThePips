@@ -1,11 +1,14 @@
 package com.masterofpuppets.thepips.feature.editor
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.masterofpuppets.thepips.core.navigation.EditorRoutes
 import com.masterofpuppets.thepips.domain.audio.PipAudioPlayer
 import com.masterofpuppets.thepips.domain.model.DefaultPipPresets
 import com.masterofpuppets.thepips.domain.model.Pip
 import com.masterofpuppets.thepips.domain.model.PipPreset
+import com.masterofpuppets.thepips.domain.model.PipSlot
 import com.masterofpuppets.thepips.domain.repository.PipRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +21,8 @@ import javax.inject.Inject
 @HiltViewModel
 class EditorViewModel @Inject constructor(
     private val pipRepository: PipRepository,
-    private val pipAudioPlayer: PipAudioPlayer
+    private val pipAudioPlayer: PipAudioPlayer,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditorUiState())
@@ -26,10 +30,14 @@ class EditorViewModel @Inject constructor(
 
     private var originalState = EditorUiState()
 
-    // Exposes the static presets to the UI
     val availablePresets: List<PipPreset> = DefaultPipPresets.presets
 
-    fun loadPip(id: Long?) {
+    init {
+        val pipId = savedStateHandle.get<Long>(EditorRoutes.ARG_PIP_ID)?.takeIf { it > 0L }
+        loadPip(pipId)
+    }
+
+    private fun loadPip(id: Long?) {
         if (id == null) {
             val defaultState = EditorUiState()
             _uiState.value = defaultState
@@ -40,158 +48,95 @@ class EditorViewModel @Inject constructor(
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             val pip = pipRepository.getPipById(id)
-            pip?.let { loadedPip ->
+            if (pip != null) {
                 val loadedState = EditorUiState(
                     isLoading = false,
-                    pipId = loadedPip.id,
-                    name = loadedPip.name,
-                    isActive = loadedPip.isActive,
-                    globalVolume = loadedPip.globalVolume,
-                    frequencies = listOf(
-                        loadedPip.slot1Hz, loadedPip.slot2Hz, loadedPip.slot3Hz, loadedPip.slot4Hz,
-                        loadedPip.slot5Hz, loadedPip.slot6Hz, loadedPip.slot7Hz, loadedPip.slot8Hz
-                    ),
-                    durations = listOf(
-                        loadedPip.slot1DurationMs,
-                        loadedPip.slot2DurationMs,
-                        loadedPip.slot3DurationMs,
-                        loadedPip.slot4DurationMs,
-                        loadedPip.slot5DurationMs,
-                        loadedPip.slot6DurationMs,
-                        loadedPip.slot7DurationMs,
-                        loadedPip.slot8DurationMs
-                    )
+                    pipId = pip.id,
+                    name = pip.name,
+                    isActive = pip.isActive,
+                    globalVolume = pip.globalVolume,
+                    slots = pip.slots
                 )
                 _uiState.value = loadedState
                 originalState = loadedState
-            } ?: run {
+            } else {
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
 
-    private fun checkForUnsavedChanges(currentState: EditorUiState): Boolean {
-        return currentState.name != originalState.name ||
-                currentState.isActive != originalState.isActive ||
-                currentState.globalVolume != originalState.globalVolume ||
-                currentState.frequencies != originalState.frequencies ||
-                currentState.durations != originalState.durations
+    private fun checkForUnsavedChanges(currentState: EditorUiState): Boolean =
+        currentState.name != originalState.name ||
+            currentState.isActive != originalState.isActive ||
+            currentState.globalVolume != originalState.globalVolume ||
+            currentState.slots != originalState.slots
+
+    private fun updateFormState(transform: (EditorUiState) -> EditorUiState) {
+        _uiState.update { state ->
+            val newState = transform(state)
+            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
+        }
     }
 
     fun onNameChange(newName: String) {
-        _uiState.update { state ->
-            val newState = state.copy(name = newName)
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
-        }
+        updateFormState { it.copy(name = newName) }
     }
 
     fun onActiveChange(isActive: Boolean) {
-        _uiState.update { state ->
-            val newState = state.copy(isActive = isActive)
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
-        }
+        updateFormState { it.copy(isActive = isActive) }
     }
 
     fun onVolumeChange(newVolume: Float) {
-        _uiState.update { state ->
-            val newState = state.copy(globalVolume = newVolume)
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
-        }
+        updateFormState { it.copy(globalVolume = newVolume.coerceIn(0f, 1f)) }
     }
 
-    fun onFrequencyChange(index: Int, newFrequency: Int) {
-        _uiState.update { state ->
-            val updatedFrequencies = state.frequencies.toMutableList()
-            updatedFrequencies[index] = newFrequency
-            val newState = state.copy(frequencies = updatedFrequencies)
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
-        }
-    }
-
-    fun onDurationChange(index: Int, newDuration: Int) {
-        _uiState.update { state ->
-            val updatedDurations = state.durations.toMutableList()
-            updatedDurations[index] = newDuration
-            val newState = state.copy(durations = updatedDurations)
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
+    fun onSlotChange(index: Int, frequencyHz: Int, durationMs: Int) {
+        if (index !in 0 until Pip.SLOT_COUNT) return
+        updateFormState { state ->
+            val updatedSlots = state.slots.toMutableList()
+            updatedSlots[index] = PipSlot(
+                frequencyHz = frequencyHz.coerceAtLeast(0),
+                durationMs = durationMs.coerceAtLeast(0)
+            )
+            state.copy(slots = updatedSlots)
         }
     }
 
     fun applyPreset(preset: PipPreset) {
-        _uiState.update { state ->
-            val newState = state.copy(
-                frequencies = preset.frequencies,
-                durations = preset.durations
-            )
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
-        }
+        updateFormState { it.copy(slots = preset.slots) }
     }
 
     fun resetToDefaults() {
-        _uiState.update { state ->
-            val newState = state.copy(
-                frequencies = List(8) { 0 },
-                durations = List(8) { 0 },
+        updateFormState {
+            it.copy(
+                slots = List(Pip.SLOT_COUNT) { PipSlot() },
                 globalVolume = 1.0f
             )
-            newState.copy(hasUnsavedChanges = checkForUnsavedChanges(newState))
         }
     }
 
     fun playTest() {
         val currentState = _uiState.value
-
         val tempPip = Pip(
             id = currentState.pipId ?: 0L,
             name = currentState.name.ifBlank { "Test" },
             isActive = currentState.isActive,
             globalVolume = currentState.globalVolume,
-            slot1Hz = currentState.frequencies.getOrElse(0) { 0 },
-            slot1DurationMs = currentState.durations.getOrElse(0) { 0 },
-            slot2Hz = currentState.frequencies.getOrElse(1) { 0 },
-            slot2DurationMs = currentState.durations.getOrElse(1) { 0 },
-            slot3Hz = currentState.frequencies.getOrElse(2) { 0 },
-            slot3DurationMs = currentState.durations.getOrElse(2) { 0 },
-            slot4Hz = currentState.frequencies.getOrElse(3) { 0 },
-            slot4DurationMs = currentState.durations.getOrElse(3) { 0 },
-            slot5Hz = currentState.frequencies.getOrElse(4) { 0 },
-            slot5DurationMs = currentState.durations.getOrElse(4) { 0 },
-            slot6Hz = currentState.frequencies.getOrElse(5) { 0 },
-            slot6DurationMs = currentState.durations.getOrElse(5) { 0 },
-            slot7Hz = currentState.frequencies.getOrElse(6) { 0 },
-            slot7DurationMs = currentState.durations.getOrElse(6) { 0 },
-            slot8Hz = currentState.frequencies.getOrElse(7) { 0 },
-            slot8DurationMs = currentState.durations.getOrElse(7) { 0 }
+            slots = currentState.slots
         )
-
-        pipAudioPlayer.playPip(tempPip)
+        pipAudioPlayer.playPreview(tempPip)
     }
 
     fun savePip() {
         val currentState = _uiState.value
-        if (currentState.name.isBlank()) return
+        if (!currentState.canSave) return
 
         val pip = Pip(
             id = currentState.pipId ?: 0L,
-            name = currentState.name,
+            name = currentState.name.trim(),
             isActive = currentState.isActive,
             globalVolume = currentState.globalVolume,
-            slot1Hz = currentState.frequencies.getOrElse(0) { 0 },
-            slot1DurationMs = currentState.durations.getOrElse(0) { 0 },
-            slot2Hz = currentState.frequencies.getOrElse(1) { 0 },
-            slot2DurationMs = currentState.durations.getOrElse(1) { 0 },
-            slot3Hz = currentState.frequencies.getOrElse(2) { 0 },
-            slot3DurationMs = currentState.durations.getOrElse(2) { 0 },
-            slot4Hz = currentState.frequencies.getOrElse(3) { 0 },
-            slot4DurationMs = currentState.durations.getOrElse(3) { 0 },
-            slot5Hz = currentState.frequencies.getOrElse(4) { 0 },
-            slot5DurationMs = currentState.durations.getOrElse(4) { 0 },
-            slot6Hz = currentState.frequencies.getOrElse(5) { 0 },
-            slot6DurationMs = currentState.durations.getOrElse(5) { 0 },
-            slot7Hz = currentState.frequencies.getOrElse(6) { 0 },
-            slot7DurationMs = currentState.durations.getOrElse(6) { 0 },
-            slot8Hz = currentState.frequencies.getOrElse(7) { 0 },
-            slot8DurationMs = currentState.durations.getOrElse(7) { 0 }
+            slots = currentState.slots
         )
 
         viewModelScope.launch {
@@ -214,6 +159,6 @@ class EditorViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
-        pipAudioPlayer.stop()
+        pipAudioPlayer.stopPreview()
     }
 }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -38,8 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,6 +50,7 @@ import com.masterofpuppets.thepips.domain.model.PipSchedule
 @Composable
 fun DashboardScreen(
     onNavigateToInfo: () -> Unit = {},
+    onOpenScheduleEditor: (Long?) -> Unit = {},
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -91,14 +91,16 @@ fun DashboardScreen(
         contract = ActivityResultContracts.StartActivityForResult()
     ) {
         if (ExactAlarmPermission.canScheduleExactAlarms(context)) {
-            viewModel.toggleMasterSwitch(true)
+            canScheduleExactAlarms = true
+            viewModel.onExactAlarmPermissionGranted()
         }
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
             if (uiState.hasPips) {
-                FloatingActionButton(onClick = { viewModel.openEditor(null) }) {
+                FloatingActionButton(onClick = { onOpenScheduleEditor(null) }) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = stringResource(id = R.string.fab_add_schedule_content_description)
@@ -254,10 +256,13 @@ fun DashboardScreen(
                                 ScheduleListItem(
                                     pipSchedule = pipSchedule,
                                     onItemClick = { clickedSchedule ->
-                                        viewModel.openEditor(clickedSchedule.schedule.id)
+                                        onOpenScheduleEditor(clickedSchedule.schedule.id)
                                     },
                                     onPlayClick = { pipToPlay ->
                                         viewModel.playPip(pipToPlay)
+                                    },
+                                    onToggleEnabled = { targetSchedule, isEnabled ->
+                                        viewModel.toggleScheduleEnabled(targetSchedule, isEnabled)
                                     },
                                     onDeleteClick = { clickedScheduleToDelete ->
                                         scheduleToDelete = clickedScheduleToDelete
@@ -298,18 +303,6 @@ fun DashboardScreen(
                 }
             }
         )
-    }
-
-    if (uiState.isEditorOpen) {
-        Dialog(
-            onDismissRequest = { viewModel.closeEditor() },
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            ScheduleEditorScreen(
-                scheduleId = uiState.selectedScheduleId,
-                onNavigateBack = { viewModel.closeEditor() }
-            )
-        }
     }
 }
 

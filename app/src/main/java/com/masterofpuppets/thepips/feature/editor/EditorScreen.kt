@@ -1,15 +1,18 @@
 package com.masterofpuppets.thepips.feature.editor
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,8 +43,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +57,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.masterofpuppets.thepips.R
-import com.masterofpuppets.thepips.domain.model.PipPreset
+import com.masterofpuppets.thepips.domain.model.Pip
+import com.masterofpuppets.thepips.domain.model.PipPresetId
 import com.masterofpuppets.thepips.ui.components.PipVisualizer
 import kotlin.math.roundToInt
 
@@ -65,35 +71,32 @@ private const val DURATION_STEPS = 19
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(
-    pipId: Long?,
     onNavigateBack: () -> Unit,
     viewModel: EditorViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var showExitDialog by remember { mutableStateOf(false) }
-    var showResetDialog by remember { mutableStateOf(false) }
+    var showExitDialog by rememberSaveable { mutableStateOf(false) }
+    var showResetDialog by rememberSaveable { mutableStateOf(false) }
 
-    var showPresetDialog by remember { mutableStateOf(false) }
+    var showPresetDialog by rememberSaveable { mutableStateOf(false) }
     var presetsMenuExpanded by remember { mutableStateOf(false) }
-    var presetToApply by remember { mutableStateOf<PipPreset?>(null) }
-    var overwriteWarned by remember { mutableStateOf(false) }
+    var presetToApplyId by rememberSaveable { mutableStateOf<PipPresetId?>(null) }
+    var overwriteWarned by rememberSaveable { mutableStateOf(false) }
 
-    var selectedSlotIndex by remember { mutableStateOf<Int?>(null) }
-    var tempFreq by remember { mutableStateOf(0) }
-    var tempDur by remember { mutableStateOf(0) }
+    var selectedSlotIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var tempFreq by rememberSaveable { mutableIntStateOf(0) }
+    var tempDur by rememberSaveable { mutableIntStateOf(0) }
 
-    var showFreqDialog by remember { mutableStateOf(false) }
-    var freqInputText by remember { mutableStateOf("") }
+    var showFreqDialog by rememberSaveable { mutableStateOf(false) }
+    var freqInputText by rememberSaveable { mutableStateOf("") }
 
-    var showDurDialog by remember { mutableStateOf(false) }
-    var durInputText by remember { mutableStateOf("") }
+    var showDurDialog by rememberSaveable { mutableStateOf(false) }
+    var durInputText by rememberSaveable { mutableStateOf("") }
 
-    val hasSetValues = uiState.frequencies.any { it > 0 } || uiState.durations.any { it > 0 }
-
-    LaunchedEffect(pipId) {
-        viewModel.loadPip(pipId)
-    }
+    val frequencies = remember(uiState.slots) { uiState.slots.map { it.frequencyHz } }
+    val durations = remember(uiState.slots) { uiState.slots.map { it.durationMs } }
+    val hasSetValues = uiState.slots.any { it.frequencyHz > 0 || it.durationMs > 0 }
 
     LaunchedEffect(uiState.isSaveSuccessful) {
         if (uiState.isSaveSuccessful) {
@@ -102,21 +105,19 @@ fun EditorScreen(
         }
     }
 
-    BackHandler(enabled = true) {
-        if (uiState.hasUnsavedChanges) {
-            showExitDialog = true
-        } else {
-            onNavigateBack()
-        }
+    BackHandler(enabled = uiState.hasUnsavedChanges) {
+        showExitDialog = true
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column {
                 TopAppBar(
+                    windowInsets = WindowInsets(0, 0, 0, 0),
                     title = {
                         Text(
-                            text = if (pipId != null) {
+                            text = if (uiState.pipId != null) {
                                 stringResource(id = R.string.title_edit_pip)
                             } else {
                                 stringResource(id = R.string.title_new_pip)
@@ -159,10 +160,10 @@ fun EditorScreen(
                             ) {
                                 viewModel.availablePresets.forEach { preset ->
                                     DropdownMenuItem(
-                                        text = { Text(text = stringResource(id = preset.nameResId)) },
+                                        text = { Text(text = stringResource(id = preset.id.labelResId())) },
                                         onClick = {
                                             presetsMenuExpanded = false
-                                            presetToApply = preset
+                                            presetToApplyId = preset.id
                                             if (hasSetValues && !overwriteWarned) {
                                                 showPresetDialog = true
                                             } else {
@@ -174,13 +175,17 @@ fun EditorScreen(
                             }
                         }
                         TextButton(onClick = {
-                            if (hasSetValues && !overwriteWarned) showResetDialog =
-                                true else viewModel.resetToDefaults()
+                            if (hasSetValues && !overwriteWarned) {
+                                showResetDialog = true
+                            } else {
+                                viewModel.resetToDefaults()
+                            }
                         }) {
                             Text(text = stringResource(id = R.string.action_reset))
                         }
                         Button(
                             onClick = viewModel::playTest,
+                            enabled = uiState.hasValidDuration,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.tertiary
                             )
@@ -189,7 +194,7 @@ fun EditorScreen(
                         }
                         Button(
                             onClick = viewModel::savePip,
-                            enabled = uiState.name.isNotBlank()
+                            enabled = uiState.canSave
                         ) {
                             Text(text = stringResource(id = R.string.action_save))
                         }
@@ -202,11 +207,11 @@ fun EditorScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
                 .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-
             Spacer(modifier = Modifier.height(8.dp))
 
             Card(
@@ -218,11 +223,19 @@ fun EditorScreen(
                 )
             ) {
                 PipVisualizer(
-                    frequencies = uiState.frequencies,
-                    durations = uiState.durations,
+                    frequencies = frequencies,
+                    durations = durations,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(16.dp)
+                )
+            }
+
+            if (!uiState.hasValidDuration) {
+                Text(
+                    text = stringResource(id = R.string.error_no_pip_duration),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
             }
 
@@ -280,13 +293,14 @@ fun EditorScreen(
                 }
             }
 
-            for (i in 0 until 8) {
+            for (i in 0 until Pip.SLOT_COUNT) {
+                val slot = uiState.slots[i]
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable {
-                            tempFreq = uiState.frequencies[i]
-                            tempDur = uiState.durations[i]
+                            tempFreq = slot.frequencyHz
+                            tempDur = slot.durationMs
                             selectedSlotIndex = i
                         }
                 ) {
@@ -302,19 +316,16 @@ fun EditorScreen(
                             style = MaterialTheme.typography.titleMedium
                         )
 
-                        val freqStr = if (uiState.frequencies[i] == 0) {
+                        val freqStr = if (slot.frequencyHz == 0) {
                             stringResource(id = R.string.label_silence)
                         } else {
-                            stringResource(
-                                id = R.string.label_frequency_value,
-                                uiState.frequencies[i]
-                            )
+                            stringResource(id = R.string.label_frequency_value, slot.frequencyHz)
                         }
 
-                        val durStr = if (uiState.durations[i] == 0) {
+                        val durStr = if (slot.durationMs == 0) {
                             stringResource(id = R.string.label_silence)
                         } else {
-                            stringResource(id = R.string.label_duration_value, uiState.durations[i])
+                            stringResource(id = R.string.label_duration_value, slot.durationMs)
                         }
 
                         Text(
@@ -441,8 +452,7 @@ fun EditorScreen(
                     }
                     Button(onClick = {
                         selectedSlotIndex?.let { index ->
-                            viewModel.onFrequencyChange(index, tempFreq)
-                            viewModel.onDurationChange(index, tempDur)
+                            viewModel.onSlotChange(index, tempFreq, tempDur)
                         }
                         selectedSlotIndex = null
                     }) {
@@ -573,7 +583,10 @@ fun EditorScreen(
                 TextButton(onClick = {
                     showPresetDialog = false
                     overwriteWarned = true
-                    presetToApply?.let { viewModel.applyPreset(it) }
+                    val selectedPreset = viewModel.availablePresets.find { it.id == presetToApplyId }
+                    if (selectedPreset != null) {
+                        viewModel.applyPreset(selectedPreset)
+                    }
                 }) {
                     Text(text = stringResource(id = R.string.action_confirm))
                 }
@@ -585,4 +598,14 @@ fun EditorScreen(
             }
         )
     }
+}
+
+@StringRes
+private fun PipPresetId.labelResId(): Int = when (this) {
+    PipPresetId.GTS -> R.string.preset_name_preset_1
+    PipPresetId.SOFT_PIP -> R.string.preset_name_preset_2
+    PipPresetId.REVERSE -> R.string.preset_name_preset_3
+    PipPresetId.BUSY -> R.string.preset_name_preset_4
+    PipPresetId.DOUBLE -> R.string.preset_name_preset_5
+    PipPresetId.WARNING -> R.string.preset_name_preset_6
 }

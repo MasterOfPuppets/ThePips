@@ -2,6 +2,7 @@ package com.masterofpuppets.thepips.feature.library
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,24 +25,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.masterofpuppets.thepips.R
 import com.masterofpuppets.thepips.domain.model.Pip
-import com.masterofpuppets.thepips.feature.editor.EditorScreen
 
 @Composable
 fun LibraryScreen(
+    onOpenPipEditor: (Long?) -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var pipToDelete by remember { mutableStateOf<Pip?>(null) }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         floatingActionButton = {
-            FloatingActionButton(onClick = { viewModel.openEditor(null) }) {
+            FloatingActionButton(onClick = { onOpenPipEditor(null) }) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = stringResource(id = R.string.fab_add_pip_content_description)
@@ -71,7 +71,12 @@ fun LibraryScreen(
                 else -> {
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(16.dp)
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 16.dp,
+                            bottom = 88.dp
+                        )
                     ) {
                         items(
                             items = uiState.pips,
@@ -80,7 +85,7 @@ fun LibraryScreen(
                             PipListItem(
                                 pip = pip,
                                 onPipClick = { selectedPip ->
-                                    viewModel.openEditor(selectedPip.id)
+                                    onOpenPipEditor(selectedPip.id)
                                 },
                                 onPlayClick = { pipToPlay ->
                                     viewModel.playPip(pipToPlay)
@@ -119,17 +124,5 @@ fun LibraryScreen(
                 }
             }
         )
-    }
-
-    if (uiState.isEditorOpen) {
-        Dialog(
-            onDismissRequest = { viewModel.closeEditor() },
-            properties = DialogProperties(usePlatformDefaultWidth = false) // Permite que o modal ocupe mais espaço no ecrã
-        ) {
-            EditorScreen(
-                pipId = uiState.selectedPipId,
-                onNavigateBack = { viewModel.closeEditor() }
-            )
-        }
     }
 }

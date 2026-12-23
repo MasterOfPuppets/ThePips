@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -82,8 +83,24 @@ class DashboardViewModel @Inject constructor(
 
     fun toggleMasterSwitch(isOn: Boolean) {
         viewModelScope.launch {
+            // ThePipsApplication.keepAlarmInSync observes isGlobalPipsEnabled and reschedules once.
             appPreferencesRepository.setGlobalPipsEnabled(isOn)
-            pipAlarmScheduler.reschedule()
+        }
+    }
+
+    fun onExactAlarmPermissionGranted() {
+        viewModelScope.launch {
+            if (appPreferencesRepository.isGlobalPipsEnabled.first()) {
+                pipAlarmScheduler.reschedule()
+            } else {
+                appPreferencesRepository.setGlobalPipsEnabled(true)
+            }
+        }
+    }
+
+    fun toggleScheduleEnabled(pipSchedule: PipSchedule, isEnabled: Boolean) {
+        viewModelScope.launch {
+            pipRepository.updateSchedule(pipSchedule.schedule.copy(isEnabled = isEnabled))
         }
     }
 
@@ -94,29 +111,11 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun playPip(pip: Pip) {
-        pipAudioPlayer.playPip(pip)
-    }
-
-    fun openEditor(scheduleId: Long? = null) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                isEditorOpen = true,
-                selectedScheduleId = scheduleId
-            )
-        }
-    }
-
-    fun closeEditor() {
-        _uiState.update { currentState ->
-            currentState.copy(
-                isEditorOpen = false,
-                selectedScheduleId = null
-            )
-        }
+        pipAudioPlayer.playPreview(pip)
     }
 
     override fun onCleared() {
         super.onCleared()
-        pipAudioPlayer.stop()
+        pipAudioPlayer.stopPreview()
     }
 }

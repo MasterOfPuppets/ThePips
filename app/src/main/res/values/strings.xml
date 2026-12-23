@@ -17,6 +17,9 @@
 
     <!-- Pip List Item -->
     <string name="pip_item_volume_label">Volume: %1$d%%</string>
+    <string name="action_play_pip_content_description">Play %1$s</string>
+    <string name="action_enable_pip_content_description">Enable %1$s</string>
+    <string name="action_disable_pip_content_description">Disable %1$s</string>
     <string name="action_delete_pip_content_description">Delete Pip</string>
     <string name="dialog_msg_delete_pip">Are you sure you want to delete \'%1$s\'? This action cannot be undone.</string>
     <string name="action_delete">Delete</string>
@@ -56,17 +59,21 @@
     <string name="dialog_title_edit_frequency">Edit Frequency</string>
     <string name="dialog_title_edit_duration">Edit Duration</string>
     <string name="hint_enter_value">Enter value</string>
+    <string name="error_no_pip_duration">Set a duration above 0 ms in at least one slot.</string>
 
 
     <!-- Dashboard Screen -->
     <string name="empty_dashboard_message">No active schedules.</string>
     <string name="fab_add_schedule_content_description">New Schedule</string>
+    <string name="action_enable_schedule_content_description">Enable schedule for %1$s</string>
+    <string name="action_disable_schedule_content_description">Disable schedule for %1$s</string>
     <string name="action_delete_schedule_content_description">Delete Schedule</string>
+    <string name="schedule_pip_inactive">Pip inactive in Library</string>
 
     <string name="schedule_days_everyday">Every day</string>
     <string name="schedule_days_weekdays">Weekdays</string>
     <string name="schedule_days_weekends">Weekends</string>
-    <string name="schedule_hours_format">%1$02d:00 to %2$02d:00</string>
+    <string name="schedule_hours_format">%1$02d:00 to %2$02d:59</string>
     <string name="schedule_minutes_format">Mins: %1$s</string>
     <string name="dialog_title_delete_schedule">Delete Schedule</string>
     <string name="dialog_msg_delete_schedule">Are you sure you want to delete this schedule for \'%1$s\'? This action cannot be undone.</string>
@@ -93,6 +100,8 @@
     <string name="preset_half_hours">Half Hours</string>
     <string name="preset_quarters">Quarters</string>
     <string name="action_add_minute">Add</string>
+    <string name="action_remove_minute_content_description">Remove minute %1$02d</string>
+    <string name="error_no_days_selected">Select at least one day</string>
     <string name="error_no_minutes_selected">Select at least one minute</string>
     <string name="empty_dashboard_no_pips_message">Your Pip Library is empty.\nPlease create a Pip first.</string>
 

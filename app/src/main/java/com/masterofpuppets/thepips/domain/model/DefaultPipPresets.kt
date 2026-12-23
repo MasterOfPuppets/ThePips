@@ -1,51 +1,71 @@
 package com.masterofpuppets.thepips.domain.model
 
-import androidx.annotation.StringRes
-import com.masterofpuppets.thepips.R
+enum class PipPresetId {
+    GTS,
+    SOFT_PIP,
+    REVERSE,
+    BUSY,
+    DOUBLE,
+    WARNING
+}
 
 data class PipPreset(
-    @StringRes val nameResId: Int,
-    val frequencies: List<Int>,
-    val durations: List<Int>
-)
+    val id: PipPresetId,
+    val slots: List<PipSlot>
+) {
+    init {
+        require(slots.size == Pip.SLOT_COUNT) {
+            "PipPreset must contain exactly ${Pip.SLOT_COUNT} slots (got ${slots.size})"
+        }
+    }
+}
 
 object DefaultPipPresets {
-    val presets = listOf(
-        //GTS
+    val presets: List<PipPreset> = listOf(
         PipPreset(
-            nameResId = R.string.preset_name_preset_1,
-            frequencies = listOf(1000, 0, 1000, 0, 1000, 0, 1000, 0),
-            durations = listOf(100, 900, 100, 900, 100, 900, 900, 0)
+            id = PipPresetId.GTS,
+            slots = slotsOf(
+                1000 to 100, 0 to 900, 1000 to 100, 0 to 900,
+                1000 to 100, 0 to 900, 1000 to 900, 0 to 0
+            )
         ),
-        //Soft pip
         PipPreset(
-            nameResId = R.string.preset_name_preset_2,
-            frequencies = listOf(300, 0, 0, 0, 0, 0, 0, 0),
-            durations = listOf(100, 0, 0, 0, 0, 0, 0, 0)
+            id = PipPresetId.SOFT_PIP,
+            slots = slotsOf(
+                300 to 100, 0 to 0, 0 to 0, 0 to 0,
+                0 to 0, 0 to 0, 0 to 0, 0 to 0
+            )
         ),
-        //Reverse
         PipPreset(
-            nameResId = R.string.preset_name_preset_3,
-            frequencies = listOf(1000, 0, 1000, 0, 1000, 0, 1000, 0),
-            durations = listOf(500, 500, 500, 500, 500, 500, 500, 0)
+            id = PipPresetId.REVERSE,
+            slots = slotsOf(
+                1000 to 500, 0 to 500, 1000 to 500, 0 to 500,
+                1000 to 500, 0 to 500, 1000 to 500, 0 to 0
+            )
         ),
-        //Busy
         PipPreset(
-            nameResId = R.string.preset_name_preset_4,
-            frequencies = listOf(425, 0, 425, 0, 425, 0, 425, 0),
-            durations = listOf(500, 500, 500, 500, 500, 500, 500, 0)
+            id = PipPresetId.BUSY,
+            slots = slotsOf(
+                425 to 500, 0 to 500, 425 to 500, 0 to 500,
+                425 to 500, 0 to 500, 425 to 500, 0 to 0
+            )
         ),
-        //Double
         PipPreset(
-            nameResId = R.string.preset_name_preset_5,
-            frequencies = listOf(440, 0, 440, 0, 0, 0, 0, 0),
-            durations = listOf(100, 50, 100, 0, 0, 0, 0, 0)
+            id = PipPresetId.DOUBLE,
+            slots = slotsOf(
+                440 to 100, 0 to 50, 440 to 100, 0 to 0,
+                0 to 0, 0 to 0, 0 to 0, 0 to 0
+            )
         ),
-        //Warning
         PipPreset(
-            nameResId = R.string.preset_name_preset_6,
-            frequencies = listOf(500, 600, 500, 600, 500, 600, 500, 600),
-            durations = listOf(500, 500, 500, 500, 500, 500, 500, 500)
+            id = PipPresetId.WARNING,
+            slots = slotsOf(
+                500 to 500, 600 to 500, 500 to 500, 600 to 500,
+                500 to 500, 600 to 500, 500 to 500, 600 to 500
+            )
         )
     )
+
+    private fun slotsOf(vararg pairs: Pair<Int, Int>): List<PipSlot> =
+        pairs.map { (freq, dur) -> PipSlot(frequencyHz = freq, durationMs = dur) }
 }

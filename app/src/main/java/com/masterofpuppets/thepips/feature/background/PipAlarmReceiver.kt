@@ -77,7 +77,7 @@ class PipAlarmReceiver : BroadcastReceiver() {
 
         // Wait for playback to finish before finish(): once the broadcast completes the process
         // may be frozen or killed, cutting the sound.
-        withTimeoutOrNull(PLAYBACK_TIMEOUT_MS) { pipAudioPlayer.playPipAndAwait(match.pip) }
+        withTimeoutOrNull(PLAYBACK_TIMEOUT_MS) { pipAudioPlayer.playAlarmAndAwait(match.pip) }
         appPreferencesRepository.setLastPipAt(triggerAtMs)
     }
 

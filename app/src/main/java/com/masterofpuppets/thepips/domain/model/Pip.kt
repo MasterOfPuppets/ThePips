@@ -1,24 +1,27 @@
 package com.masterofpuppets.thepips.domain.model
 
+data class PipSlot(
+    val frequencyHz: Int = 0,
+    val durationMs: Int = 0
+)
+
 data class Pip(
     val id: Long = 0,
     val name: String,
     val isActive: Boolean = true,
     val globalVolume: Float = 1.0f,
-    val slot1Hz: Int = 0,
-    val slot1DurationMs: Int = 0,
-    val slot2Hz: Int = 0,
-    val slot2DurationMs: Int = 0,
-    val slot3Hz: Int = 0,
-    val slot3DurationMs: Int = 0,
-    val slot4Hz: Int = 0,
-    val slot4DurationMs: Int = 0,
-    val slot5Hz: Int = 0,
-    val slot5DurationMs: Int = 0,
-    val slot6Hz: Int = 0,
-    val slot6DurationMs: Int = 0,
-    val slot7Hz: Int = 0,
-    val slot7DurationMs: Int = 0,
-    val slot8Hz: Int = 0,
-    val slot8DurationMs: Int = 0
-)
+    val slots: List<PipSlot> = List(SLOT_COUNT) { PipSlot() }
+) {
+    init {
+        require(slots.size == SLOT_COUNT) {
+            "Pip must contain exactly $SLOT_COUNT slots (got ${slots.size})"
+        }
+    }
+
+    val hasValidDuration: Boolean
+        get() = slots.any { it.durationMs > 0 }
+
+    companion object {
+        const val SLOT_COUNT = 8
+    }
+}

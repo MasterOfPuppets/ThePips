@@ -1,7 +1,9 @@
 package com.masterofpuppets.thepips.feature.dashboard
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.masterofpuppets.thepips.core.navigation.EditorRoutes
 import com.masterofpuppets.thepips.domain.model.Pip
 import com.masterofpuppets.thepips.domain.model.Schedule
 import com.masterofpuppets.thepips.domain.repository.PipRepository
@@ -17,11 +19,14 @@ import javax.inject.Inject
 
 @HiltViewModel
 class ScheduleEditorViewModel @Inject constructor(
-    private val pipRepository: PipRepository
+    private val pipRepository: PipRepository,
+    savedStateHandle: SavedStateHandle
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ScheduleEditorUiState())
     val uiState: StateFlow<ScheduleEditorUiState> = _uiState.asStateFlow()
+
+    private var originalState = ScheduleEditorUiState()
 
     val availablePips: StateFlow<List<Pip>> = pipRepository.getAllPips()
         .stateIn(
@@ -30,86 +35,106 @@ class ScheduleEditorViewModel @Inject constructor(
             initialValue = emptyList()
         )
 
-    fun loadSchedule(scheduleId: Long?) {
+    init {
+        val scheduleId = savedStateHandle.get<Long>(EditorRoutes.ARG_SCHEDULE_ID)?.takeIf { it > 0L }
+        loadSchedule(scheduleId)
+    }
+
+    private fun loadSchedule(scheduleId: Long?) {
         if (scheduleId == null) {
-            _uiState.value = ScheduleEditorUiState(
-                minutesMask = 1L, // Default: Top of the hour
-                daysOfWeekMask = 127
-            )
+            val defaultState = ScheduleEditorUiState()
+            _uiState.value = defaultState
+            originalState = defaultState
             return
         }
 
         _uiState.update { it.copy(isLoading = true) }
         viewModelScope.launch {
             val schedule = pipRepository.getScheduleById(scheduleId)
-            schedule?.let { loadedSchedule ->
-                _uiState.update { state ->
-                    state.copy(
-                        isLoading = false,
-                        scheduleId = loadedSchedule.id,
-                        selectedPipId = loadedSchedule.pipId,
-                        minutesMask = loadedSchedule.minuteMask,
-                        daysOfWeekMask = loadedSchedule.daysOfWeekMask,
-                        startHour = loadedSchedule.startHour,
-                        endHour = loadedSchedule.endHour
-                    )
-                }
-            } ?: run {
+            if (schedule != null) {
+                val loadedState = ScheduleEditorUiState(
+                    isLoading = false,
+                    scheduleId = schedule.id,
+                    selectedPipId = schedule.pipId,
+                    isEnabled = schedule.isEnabled,
+                    minutesMask = schedule.minuteMask,
+                    daysOfWeekMask = schedule.daysOfWeekMask,
+                    startHour = schedule.startHour,
+                    endHour = schedule.endHour
+                )
+                _uiState.value = loadedState
+                originalState = loadedState
+            } else {
                 _uiState.update { it.copy(isLoading = false) }
             }
         }
     }
 
+    private fun checkForUnsavedChanges(current: ScheduleEditorUiState): Boolean =
+        current.selectedPipId != originalState.selectedPipId ||
+            current.daysOfWeekMask != originalState.daysOfWeekMask ||
+            current.minutesMask != originalState.minutesMask ||
+            current.startHour != originalState.startHour ||
+            current.endHour != originalState.endHour
+
+    private fun updateFormState(transform: (ScheduleEditorUiState) -> ScheduleEditorUiState) {
+        _uiState.update { state ->
+            val updated = transform(state)
+            updated.copy(hasUnsavedChanges = checkForUnsavedChanges(updated))
+        }
+    }
+
     fun onPipSelected(pipId: Long) {
-        _uiState.update { it.copy(selectedPipId = pipId) }
+        updateFormState { it.copy(selectedPipId = pipId) }
     }
 
     fun toggleDay(dayIndex: Int) {
-        // Toggle specific bit (0 = Monday, 6 = Sunday)
-        _uiState.update { state ->
-            val newMask = state.daysOfWeekMask xor (1 shl dayIndex)
-            state.copy(daysOfWeekMask = newMask)
+        if (dayIndex !in 0..6) return
+        updateFormState { state ->
+            state.copy(daysOfWeekMask = state.daysOfWeekMask xor (1 shl dayIndex))
         }
     }
 
     fun toggleMinute(minute: Int) {
-        // Toggle specific bit (0 to 59)
-        _uiState.update { state ->
-            val newMask = state.minutesMask xor (1L shl minute)
-            state.copy(minutesMask = newMask)
+        if (minute !in 0..59) return
+        updateFormState { state ->
+            state.copy(minutesMask = state.minutesMask xor (1L shl minute))
         }
     }
 
     fun applyMinutePresetTopHour() {
-        _uiState.update { it.copy(minutesMask = 1L) }
+        updateFormState { it.copy(minutesMask = 1L) }
     }
 
     fun applyMinutePresetHalfHours() {
-        _uiState.update { it.copy(minutesMask = (1L) or (1L shl 30)) }
+        updateFormState { it.copy(minutesMask = 1L or (1L shl 30)) }
     }
 
     fun applyMinutePresetQuarters() {
-        _uiState.update { it.copy(minutesMask = (1L) or (1L shl 15) or (1L shl 30) or (1L shl 45)) }
+        updateFormState {
+            it.copy(minutesMask = 1L or (1L shl 15) or (1L shl 30) or (1L shl 45))
+        }
     }
 
     fun onStartHourChanged(hour: Int) {
-        _uiState.update { it.copy(startHour = hour) }
+        if (hour !in 0..23) return
+        updateFormState { it.copy(startHour = hour) }
     }
 
     fun onEndHourChanged(hour: Int) {
-        _uiState.update { it.copy(endHour = hour) }
+        if (hour !in 0..23) return
+        updateFormState { it.copy(endHour = hour) }
     }
 
     fun saveSchedule() {
         val currentState = _uiState.value
+        if (!currentState.canSave) return
         val pipId = currentState.selectedPipId ?: return
-
-        // Validation: Prevent saving if no minutes are selected
-        if (currentState.minutesMask == 0L) return
 
         val schedule = Schedule(
             id = currentState.scheduleId ?: 0L,
             pipId = pipId,
+            isEnabled = currentState.isEnabled,
             minuteMask = currentState.minutesMask,
             daysOfWeekMask = currentState.daysOfWeekMask,
             startHour = currentState.startHour,
@@ -122,7 +147,8 @@ class ScheduleEditorViewModel @Inject constructor(
             } else {
                 pipRepository.updateSchedule(schedule)
             }
-            _uiState.update { it.copy(isSaveSuccessful = true) }
+            originalState = _uiState.value.copy(hasUnsavedChanges = false)
+            _uiState.update { it.copy(isSaveSuccessful = true, hasUnsavedChanges = false) }
         }
     }
 

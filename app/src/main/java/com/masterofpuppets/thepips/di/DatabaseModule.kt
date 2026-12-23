@@ -23,7 +23,9 @@ object DatabaseModule {
             context,
             ThePipsDatabase::class.java,
             ThePipsDatabase.DATABASE_NAME
-        ).build()
+        )
+            .addMigrations(ThePipsDatabase.MIGRATION_1_2)
+            .build()
     }
 
     @Provides

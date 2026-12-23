@@ -5,10 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -20,10 +20,15 @@ import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.masterofpuppets.thepips.R
 import com.masterofpuppets.thepips.domain.model.Pip
@@ -38,6 +43,10 @@ fun PipListItem(
     onToggleActive: (Pip, Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val frequencies = remember(pip.slots) { pip.slots.map { it.frequencyHz } }
+    val durations = remember(pip.slots) { pip.slots.map { it.durationMs } }
+    val playDescription = stringResource(id = R.string.action_play_pip_content_description, pip.name)
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -49,35 +58,32 @@ fun PipListItem(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
-            // Miniature PipVisualizer acting as a Play button on the left
-            val frequencies = listOf(
-                pip.slot1Hz, pip.slot2Hz, pip.slot3Hz, pip.slot4Hz,
-                pip.slot5Hz, pip.slot6Hz, pip.slot7Hz, pip.slot8Hz
-            )
-            val durations = listOf(
-                pip.slot1DurationMs, pip.slot2DurationMs, pip.slot3DurationMs, pip.slot4DurationMs,
-                pip.slot5DurationMs, pip.slot6DurationMs, pip.slot7DurationMs, pip.slot8DurationMs
-            )
-
             Box(
                 modifier = Modifier
-                    .width(60.dp)
-                    .height(40.dp)
+                    .sizeIn(minWidth = 60.dp, minHeight = 48.dp)
+                    .alpha(if (pip.isActive) 1f else 0.55f)
                     .clip(MaterialTheme.shapes.small)
-                    .clickable { onPlayClick(pip) }
+                    .semantics { contentDescription = playDescription }
+                    .clickable(role = Role.Button) { onPlayClick(pip) },
+                contentAlignment = Alignment.Center
             ) {
                 PipVisualizer(
                     frequencies = frequencies,
                     durations = durations,
-                    modifier = Modifier.fillMaxSize()
+                    showLabels = false,
+                    modifier = Modifier
+                        .width(60.dp)
+                        .height(36.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // Pip details
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .alpha(if (pip.isActive) 1f else 0.65f)
+            ) {
                 Text(
                     text = pip.name,
                     style = MaterialTheme.typography.titleMedium
@@ -92,14 +98,20 @@ fun PipListItem(
                 )
             }
 
-            // Minimalist Toggle Active Button
             IconToggleButton(
                 checked = pip.isActive,
                 onCheckedChange = { isChecked -> onToggleActive(pip, isChecked) }
             ) {
                 Icon(
                     imageVector = Icons.Default.Notifications,
-                    contentDescription = null, // Optional: Add a string resource for accessibility later
+                    contentDescription = stringResource(
+                        id = if (pip.isActive) {
+                            R.string.action_disable_pip_content_description
+                        } else {
+                            R.string.action_enable_pip_content_description
+                        },
+                        pip.name
+                    ),
                     tint = if (pip.isActive) {
                         MaterialTheme.colorScheme.primary
                     } else {
@@ -108,7 +120,6 @@ fun PipListItem(
                 )
             }
 
-            // Minimalist Delete Button
             IconButton(onClick = { onDeleteClick(pip) }) {
                 Icon(
                     imageVector = Icons.Default.Delete,

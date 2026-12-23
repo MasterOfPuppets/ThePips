@@ -60,29 +60,11 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun playPip(pip: Pip) {
-        pipAudioPlayer.playPip(pip)
-    }
-
-    fun openEditor(pipId: Long? = null) {
-        _uiState.update { currentState ->
-            currentState.copy(
-                isEditorOpen = true,
-                selectedPipId = pipId
-            )
-        }
-    }
-
-    fun closeEditor() {
-        _uiState.update { currentState ->
-            currentState.copy(
-                isEditorOpen = false,
-                selectedPipId = null
-            )
-        }
+        pipAudioPlayer.playPreview(pip)
     }
 
     override fun onCleared() {
         super.onCleared()
-        pipAudioPlayer.stop()
+        pipAudioPlayer.stopPreview()
     }
 }

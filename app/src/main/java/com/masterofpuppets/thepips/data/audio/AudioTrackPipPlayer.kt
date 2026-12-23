@@ -1,11 +1,15 @@
 package com.masterofpuppets.thepips.data.audio
 
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.util.Log
 import com.masterofpuppets.thepips.domain.audio.PipAudioPlayer
 import com.masterofpuppets.thepips.domain.model.Pip
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,121 +19,112 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.sin
+import javax.inject.Inject
 
-class AudioTrackPipPlayer : PipAudioPlayer {
+class AudioTrackPipPlayer @Inject constructor(
+    @ApplicationContext context: Context
+) : PipAudioPlayer {
 
-    private val sampleRate = 44100
+    private val sampleRate = PipSynthesizer.DEFAULT_SAMPLE_RATE
+    private val audioManager = context.getSystemService(AudioManager::class.java)
     private val lock = Any()
     private var playJob: Job? = null
+    private var isAlarmPlaying: Boolean = false
+
     private val scope = CoroutineScope(
         SupervisorJob() + Dispatchers.Default +
             CoroutineExceptionHandler { _, e -> Log.e(TAG, "Pip playback failed", e) }
     )
 
-    override fun playPip(pip: Pip) {
-        startPlayback(pip)
+    override fun playPreview(pip: Pip) {
+        synchronized(lock) {
+            // Never let a UI preview interrupt an active scheduled time signal.
+            if (isAlarmPlaying && playJob?.isActive == true) return
+            startPlaybackLocked(pip = pip, isAlarm = false)
+        }
     }
 
-    override suspend fun playPipAndAwait(pip: Pip) {
-        startPlayback(pip).join()
+    override fun stopPreview() {
+        synchronized(lock) {
+            if (!isAlarmPlaying) {
+                playJob?.cancel()
+                playJob = null
+            }
+        }
+    }
+
+    override suspend fun playAlarmAndAwait(pip: Pip) {
+        val job = synchronized(lock) {
+            startPlaybackLocked(pip = pip, isAlarm = true)
+        }
+        job.join()
     }
 
     override fun stop() {
         synchronized(lock) {
-            // Cancelling the job interrupts the playback delay; its finally block releases the track.
             playJob?.cancel()
             playJob = null
+            isAlarmPlaying = false
         }
     }
 
-    private fun startPlayback(pip: Pip): Job = synchronized(lock) {
-        playJob?.cancel() // Ensure previous playback is stopped
-        scope.launch {
-            val audioBuffer = synthesize(pip) ?: return@launch
-            val track = buildTrack(audioBuffer)
+    private fun startPlaybackLocked(pip: Pip, isAlarm: Boolean): Job {
+        playJob?.cancel()
+        isAlarmPlaying = isAlarm
+
+        lateinit var launchedJob: Job
+        launchedJob = scope.launch {
+            val audioBuffer = PipSynthesizer.synthesize(pip, sampleRate) ?: return@launch
+            val attributes = buildAudioAttributes(isAlarm = isAlarm)
+            val focusRequest = buildFocusRequest(attributes)
+            audioManager?.requestAudioFocus(focusRequest)
+
+            val track = buildTrack(audioBuffer, attributes)
             try {
-                track.write(audioBuffer, 0, audioBuffer.size)
-                track.play()
-                delay(audioBuffer.size * 1000L / sampleRate)
+                val written = track.write(audioBuffer, 0, audioBuffer.size)
+                if (written > 0) {
+                    track.play()
+                    delay(audioBuffer.size * 1000L / sampleRate)
+                }
             } finally {
                 withContext(NonCancellable) {
-                    runCatching { if (track.playState == AudioTrack.PLAYSTATE_PLAYING) track.stop() }
+                    runCatching {
+                        if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                            track.stop()
+                        }
+                    }
                     track.release()
-                }
-            }
-        }.also { playJob = it }
-    }
-
-    private fun synthesize(pip: Pip): ShortArray? {
-        // Grouping frequency and duration to iterate easily over the 8 slots
-        val slots = listOf(
-            Pair(pip.slot1Hz, pip.slot1DurationMs),
-            Pair(pip.slot2Hz, pip.slot2DurationMs),
-            Pair(pip.slot3Hz, pip.slot3DurationMs),
-            Pair(pip.slot4Hz, pip.slot4DurationMs),
-            Pair(pip.slot5Hz, pip.slot5DurationMs),
-            Pair(pip.slot6Hz, pip.slot6DurationMs),
-            Pair(pip.slot7Hz, pip.slot7DurationMs),
-            Pair(pip.slot8Hz, pip.slot8DurationMs)
-        )
-
-        // Calculate total samples required for the entire buffer
-        var totalSamples = 0
-        for ((_, durationMs) in slots) {
-            totalSamples += (sampleRate * durationMs) / 1000
-        }
-
-        // If all durations are 0, there is nothing to play
-        if (totalSamples == 0) return null
-
-        // 50ms of silence padding at the end to flush the hardware buffer cleanly
-        val paddingSamples = (sampleRate * 50) / 1000
-        val audioBuffer = ShortArray(totalSamples + paddingSamples)
-        var currentIndex = 0
-
-        // Generate sine waves or silence dynamically for each slot
-        for ((freq, durationMs) in slots) {
-            val samplesForSlot = (sampleRate * durationMs) / 1000
-
-            // 3ms fade to prevent audio popping (clicks)
-            val fadeDurationMs = 3
-            val maxFadeSamples = (sampleRate * fadeDurationMs) / 1000
-            val fadeSamples = minOf(maxFadeSamples, samplesForSlot / 2)
-
-            for (i in 0 until samplesForSlot) {
-                val time = i / sampleRate.toDouble()
-                var sample = if (freq > 0) {
-                    (sin(2.0 * Math.PI * freq * time) * Short.MAX_VALUE * pip.globalVolume)
-                } else {
-                    0.0
-                }
-
-                // Apply Fade-in and Fade-out to smooth the sine wave ends
-                if (freq > 0 && fadeSamples > 0) {
-                    if (i < fadeSamples) {
-                        sample *= (i.toDouble() / fadeSamples) // Fade-in
-                    } else if (i >= samplesForSlot - fadeSamples) {
-                        sample *= ((samplesForSlot - i).toDouble() / fadeSamples) // Fade-out
+                    audioManager?.abandonAudioFocusRequest(focusRequest)
+                    synchronized(lock) {
+                        if (playJob === launchedJob) {
+                            playJob = null
+                            isAlarmPlaying = false
+                        }
                     }
                 }
-
-                audioBuffer[currentIndex++] = sample.toInt().toShort()
             }
         }
-
-        return audioBuffer
+        playJob = launchedJob
+        return launchedJob
     }
 
-    private fun buildTrack(audioBuffer: ShortArray): AudioTrack {
-        // Configure AudioTrack (Requires API 26+)
-        return AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ALARM)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
+    private fun buildAudioAttributes(isAlarm: Boolean): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(
+                if (isAlarm) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_MEDIA
             )
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+    private fun buildFocusRequest(attributes: AudioAttributes): AudioFocusRequest =
+        AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            .setAudioAttributes(attributes)
+            .setOnAudioFocusChangeListener { }
+            .build()
+
+    private fun buildTrack(audioBuffer: ShortArray, attributes: AudioAttributes): AudioTrack =
+        AudioTrack.Builder()
+            .setAudioAttributes(attributes)
             .setAudioFormat(
                 AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -140,7 +135,6 @@ class AudioTrackPipPlayer : PipAudioPlayer {
             .setBufferSizeInBytes(audioBuffer.size * 2) // 16-bit PCM = 2 bytes per sample
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
-    }
 
     private companion object {
         const val TAG = "AudioTrackPipPlayer"

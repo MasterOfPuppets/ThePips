@@ -7,6 +7,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Relation
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -21,7 +22,7 @@ data class ScheduleWithPip(
 
 @Dao
 interface ScheduleDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertSchedule(schedule: ScheduleEntity): Long
 
     @Update
@@ -30,12 +31,12 @@ interface ScheduleDao {
     @Delete
     suspend fun deleteSchedule(schedule: ScheduleEntity): Int
 
-    // Retrieves all schedules and their respective Pips.
-    // This is what the Dashboard will use to display the list of active rules.
-    @Query("SELECT * FROM schedules_table")
+    // Retrieves all schedules and their respective Pips atomically.
+    @Transaction
+    @Query("SELECT * FROM schedules_table ORDER BY id ASC")
     fun getAllSchedulesWithPips(): Flow<List<ScheduleWithPip>>
 
-    @Query("SELECT * FROM schedules_table WHERE pipId = :pipId")
+    @Query("SELECT * FROM schedules_table WHERE pipId = :pipId ORDER BY id ASC")
     fun getSchedulesForPip(pipId: Long): Flow<List<ScheduleEntity>>
 
     @Query("SELECT * FROM schedules_table WHERE id = :scheduleId")

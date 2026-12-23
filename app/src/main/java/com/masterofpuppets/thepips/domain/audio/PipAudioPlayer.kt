@@ -4,17 +4,22 @@ import com.masterofpuppets.thepips.domain.model.Pip
 
 interface PipAudioPlayer {
     /**
-     * Synthesizes and plays the audio for the given Pip (fire and forget).
+     * Synthesizes and plays a UI preview on the media stream (fire and forget).
      */
-    fun playPip(pip: Pip)
+    fun playPreview(pip: Pip)
 
     /**
-     * Synthesizes and plays the audio for the given Pip, suspending until playback ends.
+     * Stops an ongoing UI preview without interrupting a scheduled alarm playback.
      */
-    suspend fun playPipAndAwait(pip: Pip)
+    fun stopPreview()
 
     /**
-     * Stops any ongoing playback and releases resources if necessary.
+     * Synthesizes and plays a scheduled alarm pip on the alarm stream, suspending until finished.
+     */
+    suspend fun playAlarmAndAwait(pip: Pip)
+
+    /**
+     * Stops any ongoing playback immediately.
      */
     fun stop()
 }

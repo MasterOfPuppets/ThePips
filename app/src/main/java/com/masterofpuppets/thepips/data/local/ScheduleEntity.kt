@@ -1,5 +1,6 @@
 package com.masterofpuppets.thepips.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -21,6 +22,8 @@ data class ScheduleEntity(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val pipId: Long,
+    @ColumnInfo(defaultValue = "1")
+    val isEnabled: Boolean = true,
     val minuteMask: Long,
     val daysOfWeekMask: Int,
     val startHour: Int,

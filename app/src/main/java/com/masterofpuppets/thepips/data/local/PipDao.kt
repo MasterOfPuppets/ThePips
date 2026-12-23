@@ -16,7 +16,7 @@ interface PipDao {
     @Query("SELECT * FROM pips_table WHERE id = :pipId")
     suspend fun getPipById(pipId: Long): PipEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPip(pip: PipEntity): Long
 
     @Update

@@ -13,12 +13,18 @@ object NextPipCalculator {
     // One full week (+1 minute) covers every possible combination of minute/hour/day masks.
     private const val MAX_LOOKAHEAD_MINUTES = 7 * 24 * 60 + 1
 
+    private val priorityComparator: Comparator<PipSchedule> =
+        compareBy<PipSchedule> { it.schedule.weeklyMatchingMinutes }
+            .thenBy { it.schedule.id }
+
     /**
      * Returns the first minute strictly after [after] (truncated to the minute) that matches
-     * any schedule whose pip is active, or null if no schedule can ever match.
+     * any enabled schedule whose pip is active and has non-zero duration, or null if none can match.
      */
     fun nextOccurrence(after: LocalDateTime, schedules: List<PipSchedule>): LocalDateTime? {
-        val active = schedules.filter { it.pip.isActive }.map { it.schedule }
+        val active = schedules
+            .filter { it.isRunnable }
+            .map { it.schedule }
         if (active.isEmpty()) return null
 
         var candidate = after.truncatedTo(ChronoUnit.MINUTES).plusMinutes(1)
@@ -30,10 +36,18 @@ object NextPipCalculator {
     }
 
     /**
-     * Returns the first active schedule matching the given minute, if any.
+     * Returns the highest-priority active schedule matching the given minute, if any.
+     * More specific schedules (fewer matching minutes per week) take precedence over broader
+     * schedules, with lower schedule IDs breaking ties deterministically.
      */
     fun findMatch(at: LocalDateTime, schedules: List<PipSchedule>): PipSchedule? =
-        schedules.firstOrNull { it.pip.isActive && it.schedule.isMatch(at) }
+        schedules
+            .asSequence()
+            .filter { it.isRunnable && it.schedule.isMatch(at) }
+            .minWithOrNull(priorityComparator)
+
+    private val PipSchedule.isRunnable: Boolean
+        get() = pip.isActive && pip.hasValidDuration && schedule.isEnabled
 
     private fun Schedule.isMatch(at: LocalDateTime): Boolean =
         isMatch(minute = at.minute, dayOfWeek = at.dayOfWeek.value - 1, hour = at.hour)

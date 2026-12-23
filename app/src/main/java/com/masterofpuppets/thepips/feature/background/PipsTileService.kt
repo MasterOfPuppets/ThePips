@@ -23,14 +23,13 @@ class PipsTileService : TileService() {
     @Inject
     lateinit var appPreferencesRepository: AppPreferencesRepository
 
-    @Inject
-    lateinit var pipAlarmScheduler: PipAlarmScheduler
-
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTileState()
+        serviceScope.launch {
+            applyTileState(appPreferencesRepository.isGlobalPipsEnabled.first())
+        }
     }
 
     override fun onClick() {
@@ -39,9 +38,9 @@ class PipsTileService : TileService() {
             val isCurrentlyEnabled = appPreferencesRepository.isGlobalPipsEnabled.first()
 
             if (isCurrentlyEnabled) {
-                // Turn OFF
+                // Turn OFF; ThePipsApplication.keepAlarmInSync cancels the alarm once.
                 appPreferencesRepository.setGlobalPipsEnabled(false)
-                pipAlarmScheduler.cancelAlarm()
+                applyTileState(isEnabled = false)
             } else {
                 // Turn ON
                 if (!ExactAlarmPermission.canScheduleExactAlarms(this@PipsTileService)) {
@@ -66,28 +65,23 @@ class PipsTileService : TileService() {
                     return@launch
                 }
 
+                // ThePipsApplication.keepAlarmInSync schedules the next alarm once.
                 appPreferencesRepository.setGlobalPipsEnabled(true)
-                pipAlarmScheduler.reschedule()
+                applyTileState(isEnabled = true)
             }
-            updateTileState()
         }
     }
 
-    private fun updateTileState() {
+    private fun applyTileState(isEnabled: Boolean) {
         val tile = qsTile ?: return
-
-        serviceScope.launch {
-            val isEnabled = appPreferencesRepository.isGlobalPipsEnabled.first()
-
-            if (isEnabled) {
-                tile.state = Tile.STATE_ACTIVE
-                tile.label = getString(R.string.tile_label_on)
-            } else {
-                tile.state = Tile.STATE_INACTIVE
-                tile.label = getString(R.string.tile_label_off)
-            }
-            tile.updateTile()
+        if (isEnabled) {
+            tile.state = Tile.STATE_ACTIVE
+            tile.label = getString(R.string.tile_label_on)
+        } else {
+            tile.state = Tile.STATE_INACTIVE
+            tile.label = getString(R.string.tile_label_off)
         }
+        tile.updateTile()
     }
 
     override fun onDestroy() {
