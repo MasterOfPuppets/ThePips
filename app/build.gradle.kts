@@ -42,6 +42,17 @@ android {
     }
 }
 
+// AGP 8.8 has no public API to rename the APK, so the implementation type is used.
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.outputs
+            .filterIsInstance<com.android.build.api.variant.impl.VariantOutputImpl>()
+            .forEach { output ->
+                output.outputFileName.set(output.versionName.map { "thepips.$it.apk" })
+            }
+    }
+}
+
 kotlin {
     jvmToolchain(17)
 }
