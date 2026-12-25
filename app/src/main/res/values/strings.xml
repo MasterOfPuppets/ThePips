@@ -30,6 +30,8 @@
     <string name="label_pip_name">Pip Name</string>
     <string name="hint_pip_name">e.g., Main Time Signal</string>
     <string name="label_global_volume">Global Volume</string>
+    <string name="label_smoothness">Smoothness (fade in/out)</string>
+    <string name="action_auto">Auto</string>
     <string name="label_slot_frequency">Slot %1$d Frequency (Hz)</string>
     <string name="action_save">Save</string>
     <string name="label_slot_duration">Slot %1$d Duration (ms)</string>

@@ -55,6 +55,7 @@ class EditorViewModel @Inject constructor(
                     name = pip.name,
                     isActive = pip.isActive,
                     globalVolume = pip.globalVolume,
+                    fadeMs = pip.fadeMs,
                     slots = pip.slots
                 )
                 _uiState.value = loadedState
@@ -69,6 +70,7 @@ class EditorViewModel @Inject constructor(
         currentState.name != originalState.name ||
             currentState.isActive != originalState.isActive ||
             currentState.globalVolume != originalState.globalVolume ||
+            currentState.fadeMs != originalState.fadeMs ||
             currentState.slots != originalState.slots
 
     private fun updateFormState(transform: (EditorUiState) -> EditorUiState) {
@@ -88,6 +90,11 @@ class EditorViewModel @Inject constructor(
 
     fun onVolumeChange(newVolume: Float) {
         updateFormState { it.copy(globalVolume = newVolume.coerceIn(0f, 1f)) }
+    }
+
+    /** Null selects the automatic fade. */
+    fun onFadeChange(fadeMs: Int?) {
+        updateFormState { it.copy(fadeMs = fadeMs?.coerceIn(0, Pip.MAX_FADE_MS)) }
     }
 
     fun onSlotChange(index: Int, frequencyHz: Int, durationMs: Int) {
@@ -110,7 +117,8 @@ class EditorViewModel @Inject constructor(
         updateFormState {
             it.copy(
                 slots = List(Pip.SLOT_COUNT) { PipSlot() },
-                globalVolume = 1.0f
+                globalVolume = 1.0f,
+                fadeMs = null
             )
         }
     }
@@ -122,6 +130,7 @@ class EditorViewModel @Inject constructor(
             name = currentState.name.ifBlank { "Test" },
             isActive = currentState.isActive,
             globalVolume = currentState.globalVolume,
+            fadeMs = currentState.fadeMs,
             slots = currentState.slots
         )
         pipAudioPlayer.playPreview(tempPip)
@@ -136,6 +145,7 @@ class EditorViewModel @Inject constructor(
             name = currentState.name.trim(),
             isActive = currentState.isActive,
             globalVolume = currentState.globalVolume,
+            fadeMs = currentState.fadeMs,
             slots = currentState.slots
         )
 

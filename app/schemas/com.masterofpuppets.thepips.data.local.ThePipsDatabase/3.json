@@ -1,0 +1,233 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "9ec182c1258048a23e831329762bc541",
+    "entities": [
+      {
+        "tableName": "pips_table",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `isActive` INTEGER NOT NULL, `globalVolume` REAL NOT NULL, `slot1Hz` INTEGER NOT NULL, `slot1DurationMs` INTEGER NOT NULL, `slot2Hz` INTEGER NOT NULL, `slot2DurationMs` INTEGER NOT NULL, `slot3Hz` INTEGER NOT NULL, `slot3DurationMs` INTEGER NOT NULL, `slot4Hz` INTEGER NOT NULL, `slot4DurationMs` INTEGER NOT NULL, `slot5Hz` INTEGER NOT NULL, `slot5DurationMs` INTEGER NOT NULL, `slot6Hz` INTEGER NOT NULL, `slot6DurationMs` INTEGER NOT NULL, `slot7Hz` INTEGER NOT NULL, `slot7DurationMs` INTEGER NOT NULL, `slot8Hz` INTEGER NOT NULL, `slot8DurationMs` INTEGER NOT NULL, `fadeMs` INTEGER)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "isActive",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "globalVolume",
+            "columnName": "globalVolume",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot1Hz",
+            "columnName": "slot1Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot1DurationMs",
+            "columnName": "slot1DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot2Hz",
+            "columnName": "slot2Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot2DurationMs",
+            "columnName": "slot2DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot3Hz",
+            "columnName": "slot3Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot3DurationMs",
+            "columnName": "slot3DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot4Hz",
+            "columnName": "slot4Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot4DurationMs",
+            "columnName": "slot4DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot5Hz",
+            "columnName": "slot5Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot5DurationMs",
+            "columnName": "slot5DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot6Hz",
+            "columnName": "slot6Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot6DurationMs",
+            "columnName": "slot6DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot7Hz",
+            "columnName": "slot7Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot7DurationMs",
+            "columnName": "slot7DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot8Hz",
+            "columnName": "slot8Hz",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot8DurationMs",
+            "columnName": "slot8DurationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fadeMs",
+            "columnName": "fadeMs",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "schedules_table",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `pipId` INTEGER NOT NULL, `isEnabled` INTEGER NOT NULL DEFAULT 1, `minuteMask` INTEGER NOT NULL, `daysOfWeekMask` INTEGER NOT NULL, `startHour` INTEGER NOT NULL, `endHour` INTEGER NOT NULL, FOREIGN KEY(`pipId`) REFERENCES `pips_table`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pipId",
+            "columnName": "pipId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isEnabled",
+            "columnName": "isEnabled",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "minuteMask",
+            "columnName": "minuteMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "daysOfWeekMask",
+            "columnName": "daysOfWeekMask",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startHour",
+            "columnName": "startHour",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endHour",
+            "columnName": "endHour",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_schedules_table_pipId",
+            "unique": false,
+            "columnNames": [
+              "pipId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_schedules_table_pipId` ON `${TABLE_NAME}` (`pipId`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "pips_table",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "pipId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '9ec182c1258048a23e831329762bc541')"
+    ]
+  }
+}

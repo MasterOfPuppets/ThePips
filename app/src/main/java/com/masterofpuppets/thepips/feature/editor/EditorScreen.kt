@@ -27,6 +27,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +68,9 @@ private const val FREQUENCY_STEPS = 29
 
 private const val MAX_DURATION = 1000f
 private const val DURATION_STEPS = 19
+
+private const val FADE_STEPS = 19 // 5 ms increments
+private const val DEFAULT_MANUAL_FADE_MS = 20
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -291,6 +295,47 @@ fun EditorScreen(
                         valueRange = 0f..1f
                     )
                 }
+            }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+                val fadeMs = uiState.fadeMs
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(id = R.string.label_smoothness),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (fadeMs != null) {
+                            Text(
+                                text = stringResource(id = R.string.label_duration_value, fadeMs),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                        FilterChip(
+                            selected = fadeMs == null,
+                            onClick = {
+                                viewModel.onFadeChange(
+                                    if (fadeMs == null) DEFAULT_MANUAL_FADE_MS else null
+                                )
+                            },
+                            label = { Text(text = stringResource(id = R.string.action_auto)) }
+                        )
+                    }
+                }
+                Slider(
+                    value = (fadeMs ?: DEFAULT_MANUAL_FADE_MS).toFloat(),
+                    onValueChange = { viewModel.onFadeChange(it.roundToInt()) },
+                    enabled = fadeMs != null,
+                    valueRange = 0f..Pip.MAX_FADE_MS.toFloat(),
+                    steps = FADE_STEPS
+                )
             }
 
             for (i in 0 until Pip.SLOT_COUNT) {

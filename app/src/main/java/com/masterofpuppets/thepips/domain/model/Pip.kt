@@ -10,6 +10,8 @@ data class Pip(
     val name: String,
     val isActive: Boolean = true,
     val globalVolume: Float = 1.0f,
+    /** Fade-in/out length of each tone in ms; null picks one from the tone frequency. */
+    val fadeMs: Int? = null,
     val slots: List<PipSlot> = List(SLOT_COUNT) { PipSlot() }
 ) {
     init {
@@ -23,5 +25,6 @@ data class Pip(
 
     companion object {
         const val SLOT_COUNT = 8
+        const val MAX_FADE_MS = 100
     }
 }

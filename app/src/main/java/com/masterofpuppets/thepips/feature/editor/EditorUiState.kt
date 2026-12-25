@@ -9,6 +9,7 @@ data class EditorUiState(
     val name: String = "",
     val isActive: Boolean = true,
     val globalVolume: Float = 1.0f,
+    val fadeMs: Int? = null,
     val slots: List<PipSlot> = List(Pip.SLOT_COUNT) { PipSlot() },
     val isSaveSuccessful: Boolean = false,
     val hasUnsavedChanges: Boolean = false

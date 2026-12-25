@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [PipEntity::class, ScheduleEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class ThePipsDatabase : RoomDatabase() {
@@ -22,6 +22,12 @@ abstract class ThePipsDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE schedules_table ADD COLUMN isEnabled INTEGER NOT NULL DEFAULT 1"
                 )
+            }
+        }
+
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pips_table ADD COLUMN fadeMs INTEGER")
             }
         }
     }

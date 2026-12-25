@@ -24,7 +24,7 @@ object DatabaseModule {
             ThePipsDatabase::class.java,
             ThePipsDatabase.DATABASE_NAME
         )
-            .addMigrations(ThePipsDatabase.MIGRATION_1_2)
+            .addMigrations(ThePipsDatabase.MIGRATION_1_2, ThePipsDatabase.MIGRATION_2_3)
             .build()
     }
 

@@ -14,6 +14,7 @@ fun PipEntity.toPip(): Pip {
         name = name,
         isActive = isActive,
         globalVolume = globalVolume,
+        fadeMs = fadeMs,
         slots = listOf(
             PipSlot(slot1Hz, slot1DurationMs),
             PipSlot(slot2Hz, slot2DurationMs),
@@ -48,7 +49,8 @@ fun Pip.toPipEntity(): PipEntity {
         slot7Hz = slots[6].frequencyHz,
         slot7DurationMs = slots[6].durationMs,
         slot8Hz = slots[7].frequencyHz,
-        slot8DurationMs = slots[7].durationMs
+        slot8DurationMs = slots[7].durationMs,
+        fadeMs = fadeMs
     )
 }
 

@@ -1,13 +1,17 @@
 package com.masterofpuppets.thepips.data.audio
 
 import com.masterofpuppets.thepips.domain.model.Pip
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 object PipSynthesizer {
 
     const val DEFAULT_SAMPLE_RATE = 44_100
     const val PADDING_MS = 50
-    private const val FADE_DURATION_MS = 3
+    private const val FADE_CYCLES = 3
+    private const val MIN_FADE_MS = 8
+    private const val MAX_FADE_MS = 25
 
     /**
      * Generates a 16-bit mono PCM buffer for [pip], or null when all slot durations are 0 ms.
@@ -24,7 +28,6 @@ object PipSynthesizer {
         val paddingSamples = (sampleRate * PADDING_MS) / 1000
         val audioBuffer = ShortArray(totalSamples + paddingSamples)
         val volume = pip.globalVolume.coerceIn(0f, 1f).toDouble()
-        val maxFadeSamples = (sampleRate * FADE_DURATION_MS) / 1000
         var currentIndex = 0
 
         for (slot in pip.slots) {
@@ -33,7 +36,7 @@ object PipSynthesizer {
             val samplesForSlot = (sampleRate * durationMs) / 1000
             if (samplesForSlot == 0) continue
 
-            val fadeSamples = minOf(maxFadeSamples, samplesForSlot / 2)
+            val fadeSamples = fadeSamplesFor(pip.fadeMs, freq, samplesForSlot, sampleRate)
 
             for (i in 0 until samplesForSlot) {
                 var sample = if (freq > 0) {
@@ -45,9 +48,9 @@ object PipSynthesizer {
                 // Smooth envelope ends to avoid audible clicks/pops.
                 if (freq > 0 && fadeSamples > 0) {
                     if (i < fadeSamples) {
-                        sample *= i.toDouble() / fadeSamples
+                        sample *= raisedCosine(i.toDouble() / fadeSamples)
                     } else if (i >= samplesForSlot - fadeSamples) {
-                        sample *= (samplesForSlot - i).toDouble() / fadeSamples
+                        sample *= raisedCosine((samplesForSlot - i).toDouble() / fadeSamples)
                     }
                 }
 
@@ -58,4 +61,25 @@ object PipSynthesizer {
 
         return audioBuffer
     }
+
+    /**
+     * An explicit [fadeMs] is limited only by half the slot. In automatic mode (null), low tones
+     * get longer fades, as a ramp shorter than a few cycles is heard as a click, capped at a
+     * quarter of the slot so short pips keep a steady section.
+     */
+    private fun fadeSamplesFor(fadeMs: Int?, freq: Int, samplesForSlot: Int, sampleRate: Int): Int {
+        if (freq <= 0) return 0
+        if (fadeMs != null) {
+            return (sampleRate * fadeMs.coerceIn(0, Pip.MAX_FADE_MS) / 1000)
+                .coerceAtMost(samplesForSlot / 2)
+        }
+        val minFade = sampleRate * MIN_FADE_MS / 1000
+        val maxFade = sampleRate * MAX_FADE_MS / 1000
+        return (FADE_CYCLES * sampleRate / freq)
+            .coerceIn(minFade, maxFade)
+            .coerceAtMost(samplesForSlot / 4)
+    }
+
+    /** Maps linear progress 0..1 to a gain curve with zero slope at both ends. */
+    private fun raisedCosine(progress: Double): Double = 0.5 * (1.0 - cos(PI * progress))
 }

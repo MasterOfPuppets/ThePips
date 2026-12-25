@@ -25,5 +25,6 @@ data class PipEntity(
     val slot7Hz: Int,
     val slot7DurationMs: Int,
     val slot8Hz: Int,
-    val slot8DurationMs: Int
+    val slot8DurationMs: Int,
+    val fadeMs: Int? = null
 )
